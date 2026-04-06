@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>会議室予約システム（研修用デモ）</title>
+  <style>
+    :root {
+      --bg: #f2f5f9;
+      --panel: #ffffff;
+      --line: #cfd8e3;
+      --text: #1f2d3d;
+      --muted: #6b7c93;
+      --accent: #2f5d9f;
+      --accent-hover: #274f88;
+      --error-bg: #ffe8e8;
+      --error-text: #a22222;
+      --success-bg: #e9f7ed;
+      --success-text: #1f6f36;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 24px;
+      border-left: 6px solid var(--accent);
+      padding-left: 10px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .panel-title {
+      margin: 0 0 14px;
+      font-size: 18px;
+      color: var(--text);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 10px 14px;
+      align-items: center;
+    }
+
+    label {
+      font-weight: 600;
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+      font: inherit;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #b9c6d8;
+      border-radius: 4px;
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 72px;
+      resize: vertical;
+    }
+
+    .actions {
+      grid-column: 2 / 3;
+      margin-top: 6px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    .message {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 4px;
+      display: none;
+      font-size: 14px;
+    }
+
+    .message.error {
+      background: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid #f0b6b6;
+      display: block;
+    }
+
+    .message.success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #b7e3c2;
+      display: block;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+
+    th {
+      background: #eaf0f7;
+      font-weight: 700;
+    }
+
+    .hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 700px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .actions {
+        grid-column: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>会議室予約システム（研修用デモ）</h1>
+
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title" class="panel-title">予約入力</h2>
+
+      <form id="reservation-form" novalidate>
+        <div class="form-grid">
+          <label for="date">利用日</label>
+          <input id="date" name="date" type="date" required />
+
+          <label for="time">時間帯</label>
+          <select id="time" name="time" required>
+            <option value="">選択してください</option>
+          </select>
+
+          <label for="room">会議室</label>
+          <select id="room" name="room" required>
+            <option value="">選択してください</option>
+          </select>
+
+          <label for="purpose">利用目的</label>
+          <textarea id="purpose" name="purpose" placeholder="例: プロジェクト定例" required></textarea>
+
+          <div class="actions">
+            <button type="submit">予約</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="message" class="message" role="alert" aria-live="polite"></div>
+      <p class="hint">※ 同じ利用日・同じ時間帯・同じ会議室の重複予約はできません。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="list-title">
+      <h2 id="list-title" class="panel-title">予約一覧</h2>
+      <table aria-label="予約一覧テーブル">
+        <thead>
+          <tr>
+            <th>利用日</th>
+            <th>時間帯</th>
+            <th>会議室</th>
+            <th>利用目的</th>
+          </tr>
+        </thead>
+        <tbody id="reservation-body"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    // 初期データ（研修教材用）
+    const TIME_SLOTS = ["09:00–10:00", "10:00–11:00", "11:00–12:00"];
+    const ROOMS = ["会議室A", "会議室B", "会議室C"];
+
+    const reservations = [
+      { date: "2026-04-10", time: "10:00–11:00", room: "会議室A", purpose: "定例会議" },
+      { date: "2026-04-10", time: "11:00–12:00", room: "会議室B", purpose: "面談" }
+    ];
+
+    const form = document.getElementById("reservation-form");
+    const dateInput = document.getElementById("date");
+    const timeSelect = document.getElementById("time");
+    const roomSelect = document.getElementById("room");
+    const purposeInput = document.getElementById("purpose");
+    const messageBox = document.getElementById("message");
+    const reservationBody = document.getElementById("reservation-body");
+
+    // 日付を YYYY-MM-DD 形式に変換
+    function toIsoDateString(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    // 画面表示用に YYYY/MM/DD へ変換
+    function toDisplayDate(isoDate) {
+      return isoDate.replace(/-/g, "/");
+    }
+
+    function showMessage(text, type) {
+      messageBox.textContent = text;
+      messageBox.className = `message ${type}`;
+    }
+
+    function clearMessage() {
+      messageBox.textContent = "";
+      messageBox.className = "message";
+    }
+
+    function appendOptions(selectElement, options) {
+      options.forEach((item) => {
+        const option = document.createElement("option");
+        option.value = item;
+        option.textContent = item;
+        selectElement.appendChild(option);
+      });
+    }
+
+    function renderReservations() {
+      reservationBody.innerHTML = "";
+
+      reservations.forEach((item) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${toDisplayDate(item.date)}</td>
+          <td>${item.time}</td>
+          <td>${item.room}</td>
+          <td>${item.purpose}</td>
+        `;
+        reservationBody.appendChild(tr);
+      });
+    }
+
+    function isDuplicateReservation(newItem) {
+      return reservations.some((item) => {
+        return item.date === newItem.date && item.time === newItem.time && item.room === newItem.room;
+      });
+    }
+
+    function validateReservation(data) {
+      const errors = [];
+      const todayIso = toIsoDateString(new Date());
+
+      if (!data.date) {
+        errors.push("利用日を入力してください。");
+      } else if (data.date < todayIso) {
+        errors.push("利用日は当日以降を指定してください。過去日は予約できません。");
+      }
+
+      if (!data.time) {
+        errors.push("時間帯を選択してください。");
+      }
+
+      if (!data.room) {
+        errors.push("会議室を選択してください。");
+      }
+
+      if (!data.purpose.trim()) {
+        errors.push("利用目的を入力してください。");
+      }
+
+      if (data.date && data.time && data.room && isDuplicateReservation(data)) {
+        errors.push("同じ利用日・時間帯・会議室の予約はすでに存在します。");
+      }
+
+      return errors;
+    }
+
+    // 初期表示設定
+    appendOptions(timeSelect, TIME_SLOTS);
+    appendOptions(roomSelect, ROOMS);
+
+    const todayIso = toIsoDateString(new Date());
+    dateInput.min = todayIso;
+    dateInput.value = todayIso;
+
+    renderReservations();
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      clearMessage();
+
+      const newReservation = {
+        date: dateInput.value,
+        time: timeSelect.value,
+        room: roomSelect.value,
+        purpose: purposeInput.value.trim()
+      };
+
+      const errors = validateReservation(newReservation);
+
+      if (errors.length > 0) {
+        showMessage(errors.join(" "), "error");
+        return;
+      }
+
+      // 仕様通り、成功時のみ一覧末尾に追加
+      reservations.push(newReservation);
+      renderReservations();
+      showMessage("予約を登録しました。", "success");
+
+      // 登録後は利用目的のみクリア（他は再入力しやすいよう維持）
+      purposeInput.value = "";
+      purposeInput.focus();
+    });
+  </script>
+</body>
+</html>
